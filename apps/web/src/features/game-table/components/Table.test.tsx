@@ -124,3 +124,57 @@ describe('Table en el móvil', () => {
     expect(seatOf('Tú')).not.toHaveAttribute('role', 'button');
   });
 });
+
+const revealed: RoundView = {
+  ...round,
+  status: 'REVEALED',
+  votes: [
+    { participantId: 'ana', card: '5', hasVoted: true },
+    { participantId: 'bea', card: '13', hasVoted: true },
+    { participantId: 'carla', card: '1', hasVoted: true },
+    { participantId: 'dani', card: '?', hasVoted: true },
+  ],
+};
+
+function renderRevealed(): void {
+  render(
+    <Table
+      game={{ ...game, currentRound: revealed }}
+      round={revealed}
+      seats={orderSeatsWithViewerAt(participants, 'carla')}
+      viewerId="carla"
+      selectedCard={null}
+    />,
+  );
+}
+
+describe('Table al revelar con dispersión', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('el cobarde es quien echó la carta más alta', () => {
+    renderRevealed();
+
+    expect(seatOf('Bea')).toHaveTextContent('Cobarde');
+    expect(screen.getAllByText('Cobarde')).toHaveLength(1);
+  });
+
+  it('el valiente es quien echó la carta más baja', () => {
+    renderRevealed();
+
+    expect(seatOf('Tú')).toHaveTextContent('Valiente');
+    expect(screen.getAllByText('Valiente')).toHaveLength(1);
+  });
+});
