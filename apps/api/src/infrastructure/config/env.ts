@@ -18,7 +18,7 @@ const envSchema = z
       .optional(),
   })
   .refine((env) => (env.ADMIN_USERNAME === undefined) === (env.ADMIN_PASSWORD_HASH === undefined), {
-    message: 'ADMIN_USERNAME y ADMIN_PASSWORD_HASH van juntos: o los dos o ninguno.',
+    error: 'ADMIN_USERNAME y ADMIN_PASSWORD_HASH van juntos: o los dos o ninguno.',
     path: ['ADMIN_PASSWORD_HASH'],
   });
 
