@@ -206,9 +206,10 @@ Con auto-revelar activo, se dispara solo cuando vota la última persona.
 
 **Insignias post-reveal.** Solo cuando hay dispersión (`max > min` entre votos numéricos):
 
-- Quien votó **más alto** recibe plumas de gallina: 3 plumas absolutas (8-9×13-15px,
-  `border-radius: 60% 60% 50% 50% / 80% 80% 35% 35%`) cayendo con `ppPluma` 2.6-3.1s en bucle,
-  más la etiqueta "🐔 Cobarde".
+- Quien votó **más alto** recibe plumas de gallina: 3 plumas absolutas cayendo con `ppPluma`
+  2.6-3.1s en bucle, más la etiqueta "🐔 Cobarde". (En la implementación, cada pluma es un SVG de
+  12×28px, con cañón, vexilo con muesca y plumón, que cae a los lados de la carta meciéndose de un
+  lado a otro en 3.4-3.8s: los óvalos de `border-radius` que giraban parecían huevos.)
 - Quien votó **más bajo** recibe capa de superhéroe: polígono
   `polygon(50% 0,100% 8%,86% 100%,50% 84%,14% 100%,0 8%)` de 64×74px oscilando ±7°
   (`ppCapa` 2.4s), aura pulsante en la carta (`ppAura` 1.8s) y etiqueta "🦸 Valiente".

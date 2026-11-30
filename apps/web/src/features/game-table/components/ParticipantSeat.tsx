@@ -39,6 +39,7 @@ const LOOK = {
     dealer: 'h-[17px] w-[17px] text-[9px]',
     badge: 'max-w-[104px] px-2 py-[3px] text-[10px]',
     cape: 'h-[74px] w-16',
+    feather: 'h-7 w-3',
   },
   compact: {
     box: 'w-[80px] gap-1 rounded-[12px] py-1',
@@ -50,6 +51,7 @@ const LOOK = {
     dealer: 'h-[14px] w-[14px] text-[8px]',
     badge: 'max-w-[78px] px-1.5 py-[2px] text-[9px]',
     cape: 'h-14 w-12',
+    feather: 'h-5 w-2',
   },
 } as const;
 
@@ -106,7 +108,7 @@ export function ParticipantSeat(props: ParticipantSeatProps): JSX.Element {
           ✕
         </button>
       ) : null}
-      {props.badge === 'feather' ? <FeatherOverlay /> : null}
+      {props.badge === 'feather' ? <FeatherOverlay size={look.feather} /> : null}
       {props.badge === 'cape' ? <CapeOverlay size={look.cape} /> : null}
 
       {voted ? (
@@ -168,28 +170,77 @@ export function ParticipantSeat(props: ParticipantSeatProps): JSX.Element {
   );
 }
 
-function FeatherOverlay(): JSX.Element {
+/**
+ * Plumas de gallina para el voto más alto. Caen a los lados de la carta, por delante de ella, y se
+ * mecen como cae una pluma de verdad en vez de girar sobre sí mismas: girando parecían huevos.
+ */
+const FEATHERS = [
+  { left: '4%', top: -10, delay: '0s', duration: '3.4s', mirrored: false },
+  { left: '78%', top: -4, delay: '1.2s', duration: '3.8s', mirrored: true },
+  { left: '12%', top: 18, delay: '2.3s', duration: '3.6s', mirrored: true },
+] as const;
+
+function FeatherOverlay({ size }: { readonly size: string }): JSX.Element {
   return (
-    <div className="pointer-events-none absolute inset-x-0 -top-4 h-24" aria-hidden="true">
-      <span
-        className="absolute h-[15px] w-[9px] rounded-[60%_60%_50%_50%/80%_80%_35%_35%]"
-        style={{
-          left: '18%',
-          top: 0,
-          background: 'var(--color-neutral-200)',
-          animation: 'ppPluma 2.6s ease-in infinite',
-        }}
-      />
-      <span
-        className="absolute h-[13px] w-2 rounded-[60%_60%_50%_50%/80%_80%_35%_35%]"
-        style={{
-          left: '46%',
-          top: 6,
-          background: 'var(--color-neutral-300)',
-          animation: 'ppPluma 3.1s ease-in .5s infinite',
-        }}
-      />
+    <div className="pointer-events-none absolute inset-0 z-[1]" aria-hidden="true">
+      {FEATHERS.map((feather) => (
+        <span
+          key={feather.left}
+          className="pp-feather absolute"
+          style={{
+            left: feather.left,
+            top: feather.top,
+            animationDuration: feather.duration,
+            animationDelay: feather.delay,
+          }}
+        >
+          <FeatherShape size={size} mirrored={feather.mirrored} />
+        </span>
+      ))}
     </div>
+  );
+}
+
+/** Pluma vista de lado: vexilo asimétrico con una muesca, barbas, plumón en la base y cañón. */
+const FEATHER_STROKES = [
+  {
+    d: 'M8.4 26 4.2 22.4M8.6 17.5 3.6 13.6M8.8 10.5 5.2 7.6M8.5 25 12.6 19.6M8.7 16 13 11',
+    color: 'var(--color-neutral-400)',
+    width: 0.6,
+    opacity: 1,
+  },
+  {
+    d: 'M7.9 32.2C5.6 32.8 4.4 34.6 4 36.4M8.3 32.6C10.4 33.4 11.4 35 11.6 36.6',
+    color: 'var(--color-neutral-200)',
+    width: 1.2,
+    opacity: 0.7,
+  },
+  { d: 'M8.1 38.6C8.3 28 8.6 15 9 2.6', color: 'var(--color-neutral-500)', width: 0.9, opacity: 1 },
+] as const;
+
+function FeatherShape(props: { readonly size: string; readonly mirrored: boolean }): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 16 40"
+      className={`block ${props.size}`}
+      style={{ transform: props.mirrored ? 'scaleX(-1)' : undefined }}
+    >
+      <path
+        d="M9 1.5C4 6 1.5 13 2.5 19L6 20.5 3 23C3.5 27 5.5 30.5 7.6 32.5H8.6C11.5 29 14.5 22 13.8 14 13.2 8 11 4 9 1.5Z"
+        fill="var(--color-neutral-100)"
+      />
+      {FEATHER_STROKES.map((stroke) => (
+        <path
+          key={stroke.d}
+          d={stroke.d}
+          stroke={stroke.color}
+          strokeWidth={stroke.width}
+          strokeLinecap="round"
+          fill="none"
+          opacity={stroke.opacity}
+        />
+      ))}
+    </svg>
   );
 }
 

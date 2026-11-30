@@ -118,17 +118,48 @@
     opacity: 1;
   }
 }
+/*
+ * Una pluma no gira: baja despacio meciéndose de lado a lado, inclinada hacia donde va. Cada tramo
+ * es un vaivén con ease-in-out, así frena en los extremos como un péndulo.
+ */
 @keyframes ppPluma {
   0% {
-    transform: translate(0, -10px) rotate(-20deg);
+    transform: translate(0, -6px) rotate(-30deg);
     opacity: 0;
   }
-  12% {
+  10% {
     opacity: 0.95;
   }
+  25% {
+    transform: translate(10px, 12px) rotate(28deg);
+  }
+  50% {
+    transform: translate(-2px, 30px) rotate(-26deg);
+  }
+  75% {
+    transform: translate(9px, 50px) rotate(22deg);
+  }
+  88% {
+    opacity: 0.9;
+  }
   100% {
-    transform: translate(16px, 62px) rotate(160deg);
+    transform: translate(0, 68px) rotate(-18deg);
     opacity: 0;
+  }
+}
+.pp-feather {
+  opacity: 0;
+  transform-origin: 50% 15%;
+  animation-name: ppPluma;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-feather {
+    animation: none;
+    opacity: 0.9;
+    transform: rotate(-20deg);
   }
 }
 @keyframes ppCapa {
