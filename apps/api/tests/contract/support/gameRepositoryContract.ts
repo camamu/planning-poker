@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { EventPublisher } from '../../../src/application/ports/EventPublisher.js';
 import { ConcurrentGameUpdateError } from '../../../src/application/ports/GameRepository.js';
 import type { GameRepository } from '../../../src/application/ports/GameRepository.js';
+import { CastVote } from '../../../src/application/use-cases/CastVote.js';
+import { TimeoutReveal } from '../../../src/application/use-cases/TimeoutReveal.js';
 import { CardValue } from '../../../src/domain/deck/CardValue.js';
 import { Deck } from '../../../src/domain/deck/Deck.js';
 import { DisplayName } from '../../../src/domain/game/DisplayName.js';
-import { Game } from '../../../src/domain/game/Game.js';
+import { Game, NoOpenRoundError } from '../../../src/domain/game/Game.js';
+import type { GameEvent } from '../../../src/domain/game/events/GameEvent.js';
 import { GameName } from '../../../src/domain/game/GameName.js';
 import { GameSettings } from '../../../src/domain/game/GameSettings.js';
 import { Hat } from '../../../src/domain/game/Hat.js';
@@ -52,6 +56,25 @@ async function seedVotingGame(
   game.startVotingRound(RoundId.of(`${id}-round`), IssueId.of(`${id}-issue`), NOW);
   await repository.save(game);
   return { facilitatorId, voterIds };
+}
+
+function recordingPublisher(): { events: EventPublisher; published: GameEvent[] } {
+  const published: GameEvent[] = [];
+  return {
+    published,
+    events: {
+      publishAll: (events) => {
+        published.push(...events);
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+function announcedVoters(published: ReadonlyArray<GameEvent>): string[] {
+  return published.flatMap((event) =>
+    event.type === 'VoteCast' ? [event.participantId.value] : [],
+  );
 }
 
 /**
@@ -575,6 +598,64 @@ export function defineGameRepositoryContractTests(
           ? voters?.includes(bobId.value)
           : staleSave instanceof ConcurrentGameUpdateError,
       ).toBe(true);
+    });
+
+    it('guarda todos los votos que llegan a la vez y anuncia exactamente esos', async () => {
+      const repository = await makeRepository();
+      const { voterIds } = await seedVotingGame(repository, 'game-burst');
+      const { events, published } = recordingPublisher();
+      const castVote = new CastVote(repository, events, { now: () => NOW });
+
+      await Promise.all(
+        voterIds.map((voterId) =>
+          castVote.execute({ gameId: 'game-burst', participantId: voterId.value, card: '5' }),
+        ),
+      );
+
+      const round = (await repository.findById(GameId.of('game-burst')))?.currentRound();
+      const stored = round?.allVotesRaw().map((vote) => vote.participantId.value);
+      expect(stored?.toSorted()).toEqual(voterIds.map((id) => id.value).toSorted());
+      expect(announcedVoters(published).toSorted()).toEqual(stored?.toSorted());
+    });
+
+    it('un voto que se cruza con el revelado por tiempo o sale en el resultado o se rechaza, pero nunca se anuncia sin salir', async () => {
+      const repository = await makeRepository();
+      const { facilitatorId, voterIds } = await seedVotingGame(
+        repository,
+        'game-deadline',
+        GameSettings.of({
+          autoReveal: false,
+          whoCanReveal: 'FACILITATOR_ONLY',
+          countdownSeconds: 30,
+          revealOnTimeout: true,
+        }),
+      );
+      const { events, published } = recordingPublisher();
+      const afterDeadline = { now: () => new Date(NOW.getTime() + 60_000) };
+      const castVote = new CastVote(repository, events, afterDeadline);
+      const timeoutReveal = new TimeoutReveal(repository, events, afterDeadline);
+      const vote = (voterId: ParticipantId): Promise<void> =>
+        castVote.execute({ gameId: 'game-deadline', participantId: voterId.value, card: '8' });
+      // Cada cliente conectado pide el revelado por su cuenta al llegar a cero.
+      const timeout = (): Promise<void> =>
+        timeoutReveal.execute({ gameId: 'game-deadline', participantId: facilitatorId.value });
+
+      const outcomes = await Promise.allSettled([
+        ...voterIds.slice(0, 3).map(vote),
+        timeout(),
+        timeout(),
+        ...voterIds.slice(3).map(vote),
+      ]);
+
+      const round = (await repository.findById(GameId.of('game-deadline')))?.currentRound();
+      const revealed = round?.revealedVotes().map((entry) => entry.participantId.value);
+      expect(announcedVoters(published).toSorted()).toEqual(revealed?.toSorted());
+      expect(published.filter((event) => event.type === 'RoundRevealed')).toHaveLength(1);
+      // Lo único que puede fallar es un voto que llegó con la ronda ya revelada.
+      const unexpected = outcomes.filter(
+        (outcome) => outcome.status === 'rejected' && !(outcome.reason instanceof NoOpenRoundError),
+      );
+      expect(unexpected).toEqual([]);
     });
 
     it('listSummaries() cuenta participantes, issues e issues estimadas de cada partida', async () => {

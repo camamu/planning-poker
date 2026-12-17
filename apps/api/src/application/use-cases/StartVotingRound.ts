@@ -6,6 +6,7 @@ import type { IdGenerator } from '../ports/IdGenerator.js';
 import { UNKNOWN_PRESENCE } from '../ports/PresenceReader.js';
 import type { PresenceReader } from '../ports/PresenceReader.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface StartVotingRoundCommand {
   readonly gameId: string;
@@ -21,7 +22,11 @@ export class StartVotingRound {
     private readonly presence: PresenceReader = UNKNOWN_PRESENCE,
   ) {}
 
-  async execute(command: StartVotingRoundCommand): Promise<string> {
+  execute(command: StartVotingRoundCommand): Promise<string> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: StartVotingRoundCommand): Promise<string> {
     const gameId = GameId.of(command.gameId);
     const game = await loadGame(this.games, gameId);
     const roundId = RoundId.of(this.ids.generate());

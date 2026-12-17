@@ -4,6 +4,7 @@ import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import type { IdGenerator } from '../ports/IdGenerator.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface AddIssueCommand {
   readonly gameId: string;
@@ -20,7 +21,11 @@ export class AddIssue {
     private readonly ids: IdGenerator,
   ) {}
 
-  async execute(command: AddIssueCommand): Promise<string> {
+  execute(command: AddIssueCommand): Promise<string> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: AddIssueCommand): Promise<string> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
     const issueId = IssueId.of(this.ids.generate());
 
