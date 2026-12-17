@@ -25,6 +25,7 @@ import type { StartQuickRound } from '../../application/use-cases/StartQuickRoun
 import type { StartVotingRound } from '../../application/use-cases/StartVotingRound.js';
 import type { SetFinalEstimate } from '../../application/use-cases/SetFinalEstimate.js';
 import type { TimeoutReveal } from '../../application/use-cases/TimeoutReveal.js';
+import { ConcurrentGameUpdateError } from '../../application/ports/GameRepository.js';
 import type { GameRepository } from '../../application/ports/GameRepository.js';
 import { DomainError } from '../../domain/shared/DomainError.js';
 import type { Clock } from '../../domain/shared/Clock.js';
@@ -212,6 +213,7 @@ async function handle(socket: Socket, action: () => Promise<void> | void): Promi
 function toErrorMessage(error: unknown): string {
   if (error instanceof ZodError) return 'Payload inválido.';
   if (error instanceof GameNotFoundError) return error.message;
+  if (error instanceof ConcurrentGameUpdateError) return error.message;
   if (error instanceof DomainError) return error.message;
   throw error;
 }

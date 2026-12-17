@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ConcurrentGameUpdateError } from '../../../src/application/ports/GameRepository.js';
 import type { GameRepository } from '../../../src/application/ports/GameRepository.js';
 import { CardValue } from '../../../src/domain/deck/CardValue.js';
 import { Deck } from '../../../src/domain/deck/Deck.js';
@@ -17,6 +18,7 @@ const NOW = new Date('2026-08-07T10:00:00Z');
 function newGame(
   id: string,
   deck: Deck = Deck.fibonacci(),
+  settings: GameSettings = GameSettings.of({ autoReveal: false, whoCanReveal: 'FACILITATOR_ONLY' }),
 ): { game: Game; facilitatorId: ParticipantId } {
   const facilitatorId = ParticipantId.of(`${id}-facilitator`);
   const game = Game.create(
@@ -24,13 +26,32 @@ function newGame(
       id: GameId.of(id),
       name: GameName.of('Sprint 42'),
       deck,
-      settings: GameSettings.of({ autoReveal: false, whoCanReveal: 'FACILITATOR_ONLY' }),
+      settings,
       facilitatorId,
       facilitatorName: DisplayName.of('Ada'),
     },
     NOW,
   );
   return { game, facilitatorId };
+}
+
+/** Una partida con varios votantes y una ronda abierta, ya guardada, para hacerles votar a la vez. */
+async function seedVotingGame(
+  repository: GameRepository,
+  id: string,
+  settings?: GameSettings,
+): Promise<{ facilitatorId: ParticipantId; voterIds: ParticipantId[] }> {
+  const { game, facilitatorId } = newGame(id, Deck.fibonacci(), settings);
+  const voterIds = ['Bea', 'Carla', 'Dani', 'Eva', 'Fran'].map((name) =>
+    ParticipantId.of(`${id}-${name}`),
+  );
+  for (const voterId of voterIds) {
+    game.addParticipant(voterId, DisplayName.of(voterId.value), 'VOTER', NOW);
+  }
+  game.addIssue(IssueId.of(`${id}-issue`), 'Implementar login', NOW);
+  game.startVotingRound(RoundId.of(`${id}-round`), IssueId.of(`${id}-issue`), NOW);
+  await repository.save(game);
+  return { facilitatorId, voterIds };
 }
 
 /**
@@ -524,6 +545,36 @@ export function defineGameRepositoryContractTests(
 
       expect(reloaded?.allRounds().map((round) => round.id.value)).toEqual(['round-live']);
       expect(reloaded?.currentRound()?.hasSameVote(facilitatorId, CardValue.of('5'))).toBe(true);
+    });
+
+    it('un guardado sobre una carga anterior a otro guardado no borra lo que ese otro guardó', async () => {
+      const repository = await makeRepository();
+      const { facilitatorId, voterIds } = await seedVotingGame(repository, 'game-stale');
+      const [bobId] = voterIds;
+      const forAda = await repository.findById(GameId.of('game-stale'));
+      const forBob = await repository.findById(GameId.of('game-stale'));
+      if (!forAda || !forBob || !bobId) throw new Error('falta la partida sembrada');
+
+      forAda.castVote(facilitatorId, CardValue.of('3'), NOW);
+      forBob.castVote(bobId, CardValue.of('5'), NOW);
+      await repository.save(forAda);
+      const staleSave = await repository.save(forBob).then(
+        () => 'guardado',
+        (error: unknown) => error,
+      );
+
+      const voters = (await repository.findById(GameId.of('game-stale')))
+        ?.currentRound()
+        ?.allVotesRaw()
+        .map((vote) => vote.participantId.value);
+      expect(voters).toContain(facilitatorId.value);
+      // En memoria las dos cargas son la misma instancia y llegan los dos votos; en Postgres la
+      // segunda carga ya no es la vigente y su guardado se rechaza en vez de pisar el primero.
+      expect(
+        staleSave === 'guardado'
+          ? voters?.includes(bobId.value)
+          : staleSave instanceof ConcurrentGameUpdateError,
+      ).toBe(true);
     });
 
     it('listSummaries() cuenta participantes, issues e issues estimadas de cada partida', async () => {

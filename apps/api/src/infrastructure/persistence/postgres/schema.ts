@@ -20,6 +20,8 @@ export interface GameTable {
   /** Equipo del que salió la baraja, o `null` si la partida se creó fuera de un equipo. */
   team_id: string | null;
   created_at: Generated<Date>;
+  /** Sube en cada guardado; `save()` solo escribe si sigue siendo la que leyó (ADR 0035). */
+  version: Generated<number>;
 }
 
 export interface ParticipantTable {
