@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.12.1](https://github.com/camamu/planning-poker/compare/planning-poker-v1.12.0...planning-poker-v1.12.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **infra:** usa `error` en vez de `message` en el refine de env ([762d0fc](https://github.com/camamu/planning-poker/commit/762d0fc9c8c0471e42b68c7567088a4cfcff7299))
+* **web:** plumas de gallina que parecen plumas ([b7e7a13](https://github.com/camamu/planning-poker/commit/b7e7a13e48bf77facc846f9449f0de0eb3f83c69))
+* **web:** plumas de gallina que parecen plumas ([2545e5d](https://github.com/camamu/planning-poker/commit/2545e5d01e49686f6377b721809eacb3987e7dd2))
+
 ## [1.12.0](https://github.com/camamu/planning-poker/compare/planning-poker-v1.11.0...planning-poker-v1.12.0) (2026-11-28)
 
 
