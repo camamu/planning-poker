@@ -3,8 +3,10 @@ import type { EphemeralEvent, GameView, IssueView, ServerEvent } from '@pp/contr
 import { create } from 'zustand';
 import { editIssue, removeIssue, reorderIssues } from '../api/gamesClient.js';
 import { getSocket } from '../socket/connection.js';
+import { useServerStatusStore } from './serverStatusStore.js';
 import { WEBHOOK_EVENT_LABELS } from '../webhooks/webhookEventLabels.js';
 import { gameEventsReducer, needsResync } from '../socket/gameEventsReducer.js';
+import { readSnowOff, writeSnowOff } from '../season/season.js';
 
 /** Un rechazo no suma al cupo y la ventana de conexiones es de un minuto: cada 15 s se prueba sin castigar. */
 const RATE_LIMITED_RETRY_MS = 15_000;
@@ -46,6 +48,8 @@ interface GameStoreState {
   readonly asyncSelected: Readonly<Record<string, string>>;
   readonly theme: 'dark' | 'light';
   readonly muted: boolean;
+  /** «Sin nieve» solo para este navegador (botón ❄ de la barra, ADR 0031). */
+  readonly snowOff: boolean;
   readonly emojiMode: 'throw' | 'react';
   readonly armedEmoji: string | null;
   readonly emojisInFlight: ReadonlyArray<EmojiInFlight>;
@@ -71,6 +75,7 @@ interface GameStoreState {
   reorderIssueQueue: (issueIds: ReadonlyArray<string>) => Promise<void>;
   toggleTheme: () => void;
   toggleMuted: () => void;
+  toggleSnow: () => void;
   setEmojiMode: (mode: 'throw' | 'react') => void;
   armEmoji: (emoji: string | null) => void;
   sendEmoji: (toParticipantId: string | null, emoji: string) => void;
@@ -94,6 +99,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   asyncSelected: {},
   theme: 'dark',
   muted: false,
+  snowOff: readSnowOff(),
   emojiMode: 'throw',
   armedEmoji: null,
   emojisInFlight: [],
@@ -227,6 +233,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((state) => ({ muted: !state.muted }));
   },
 
+  toggleSnow() {
+    const snowOff = !get().snowOff;
+    writeSnowOff(snowOff);
+    set({ snowOff });
+  },
+
   setEmojiMode(mode) {
     set({ emojiMode: mode, armedEmoji: null });
   },
@@ -340,6 +352,9 @@ const socket = getSocket();
 // cliente deja de recibir eventos y la mesa se queda congelada aunque los cambios sí se guarden.
 socket.on('connect', () => {
   useGameStore.setState({ status: 'connected' });
+  // Si el socket conecta, la API está despierta aunque `/health` aún no haya contestado: sin esto el
+  // aviso «Despertando el servidor…» seguía en pantalla con la mesa ya funcionando y acababa en error.
+  useServerStatusStore.getState().markReady();
   const { gameId, participantId } = useGameStore.getState();
   if (gameId && participantId) socket.emit('join', { gameId, participantId });
 });
@@ -347,7 +362,7 @@ socket.on('disconnect', () => {
   useGameStore.setState({ status: 'disconnected' });
 });
 // Socket.IO reintenta solo los fallos de transporte, no una conexión que el servidor rechaza por
-// exceso de uso (ADR 0031): sin esto la mesa se quedaría muerta hasta recargar la página.
+// exceso de uso (ADR 0036): sin esto la mesa se quedaría muerta hasta recargar la página.
 socket.on('connect_error', (error: Error) => {
   if (error.message !== RATE_LIMITED_CONNECTION_ERROR) return;
   useGameStore.setState({ status: 'disconnected' });

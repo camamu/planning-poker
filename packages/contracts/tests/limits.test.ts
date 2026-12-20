@@ -39,7 +39,7 @@ const validGame = {
   settings: { autoReveal: true, whoCanReveal: 'ANYONE' as const },
 };
 
-describe('límites de tamaño en el borde (ADR 0031)', () => {
+describe('límites de tamaño en el borde (ADR 0036)', () => {
   it('rechaza un nombre de participante de más de MAX_PLAYER_NAME_LENGTH caracteres', () => {
     const join = { role: 'VOTER' as const };
     expect(

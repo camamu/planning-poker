@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { EventPublisher } from '../../../src/application/ports/EventPublisher.js';
+import { ConcurrentGameUpdateError } from '../../../src/application/ports/GameRepository.js';
 import type { GameRepository } from '../../../src/application/ports/GameRepository.js';
+import { CastVote } from '../../../src/application/use-cases/CastVote.js';
+import { TimeoutReveal } from '../../../src/application/use-cases/TimeoutReveal.js';
 import { CardValue } from '../../../src/domain/deck/CardValue.js';
 import { Deck } from '../../../src/domain/deck/Deck.js';
 import { DisplayName } from '../../../src/domain/game/DisplayName.js';
-import { Game } from '../../../src/domain/game/Game.js';
+import { Game, NoOpenRoundError } from '../../../src/domain/game/Game.js';
+import type { GameEvent } from '../../../src/domain/game/events/GameEvent.js';
 import { GameName } from '../../../src/domain/game/GameName.js';
 import { GameSettings } from '../../../src/domain/game/GameSettings.js';
 import { Hat } from '../../../src/domain/game/Hat.js';
@@ -17,6 +22,7 @@ const NOW = new Date('2026-08-07T10:00:00Z');
 function newGame(
   id: string,
   deck: Deck = Deck.fibonacci(),
+  settings: GameSettings = GameSettings.of({ autoReveal: false, whoCanReveal: 'FACILITATOR_ONLY' }),
 ): { game: Game; facilitatorId: ParticipantId } {
   const facilitatorId = ParticipantId.of(`${id}-facilitator`);
   const game = Game.create(
@@ -24,13 +30,51 @@ function newGame(
       id: GameId.of(id),
       name: GameName.of('Sprint 42'),
       deck,
-      settings: GameSettings.of({ autoReveal: false, whoCanReveal: 'FACILITATOR_ONLY' }),
+      settings,
       facilitatorId,
       facilitatorName: DisplayName.of('Ada'),
     },
     NOW,
   );
   return { game, facilitatorId };
+}
+
+/** Una partida con varios votantes y una ronda abierta, ya guardada, para hacerles votar a la vez. */
+async function seedVotingGame(
+  repository: GameRepository,
+  id: string,
+  settings?: GameSettings,
+): Promise<{ facilitatorId: ParticipantId; voterIds: ParticipantId[] }> {
+  const { game, facilitatorId } = newGame(id, Deck.fibonacci(), settings);
+  const voterIds = ['Bea', 'Carla', 'Dani', 'Eva', 'Fran'].map((name) =>
+    ParticipantId.of(`${id}-${name}`),
+  );
+  for (const voterId of voterIds) {
+    game.addParticipant(voterId, DisplayName.of(voterId.value), 'VOTER', NOW);
+  }
+  game.addIssue(IssueId.of(`${id}-issue`), 'Implementar login', NOW);
+  game.startVotingRound(RoundId.of(`${id}-round`), IssueId.of(`${id}-issue`), NOW);
+  await repository.save(game);
+  return { facilitatorId, voterIds };
+}
+
+function recordingPublisher(): { events: EventPublisher; published: GameEvent[] } {
+  const published: GameEvent[] = [];
+  return {
+    published,
+    events: {
+      publishAll: (events) => {
+        published.push(...events);
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+function announcedVoters(published: ReadonlyArray<GameEvent>): string[] {
+  return published.flatMap((event) =>
+    event.type === 'VoteCast' ? [event.participantId.value] : [],
+  );
 }
 
 /**
@@ -286,6 +330,25 @@ export function defineGameRepositoryContractTests(
       expect(settings?.revealOnTimeout).toBe(true);
     });
 
+    it('conserva el ajuste «Nevada» (snow) tras recargar', async () => {
+      const repository = await makeRepository();
+      const game = Game.create(
+        {
+          id: GameId.of('game-snow'),
+          name: GameName.of('Sprint 42'),
+          deck: Deck.fibonacci(),
+          settings: GameSettings.of({ autoReveal: false, whoCanReveal: 'ANYONE', snow: false }),
+          facilitatorId: ParticipantId.of('game-snow-facilitator'),
+          facilitatorName: DisplayName.of('Ada'),
+        },
+        NOW,
+      );
+      await repository.save(game);
+
+      const reloaded = await repository.findById(GameId.of('game-snow'));
+      expect(reloaded?.currentSettings().snow).toBe(false);
+    });
+
     it('conserva el orden de entrada de los participantes tras recargar (base de Game.currentDealer())', async () => {
       const repository = await makeRepository();
       const { game, facilitatorId } = newGame('game-10');
@@ -505,6 +568,94 @@ export function defineGameRepositoryContractTests(
 
       expect(reloaded?.allRounds().map((round) => round.id.value)).toEqual(['round-live']);
       expect(reloaded?.currentRound()?.hasSameVote(facilitatorId, CardValue.of('5'))).toBe(true);
+    });
+
+    it('un guardado sobre una carga anterior a otro guardado no borra lo que ese otro guardó', async () => {
+      const repository = await makeRepository();
+      const { facilitatorId, voterIds } = await seedVotingGame(repository, 'game-stale');
+      const [bobId] = voterIds;
+      const forAda = await repository.findById(GameId.of('game-stale'));
+      const forBob = await repository.findById(GameId.of('game-stale'));
+      if (!forAda || !forBob || !bobId) throw new Error('falta la partida sembrada');
+
+      forAda.castVote(facilitatorId, CardValue.of('3'), NOW);
+      forBob.castVote(bobId, CardValue.of('5'), NOW);
+      await repository.save(forAda);
+      const staleSave = await repository.save(forBob).then(
+        () => 'guardado',
+        (error: unknown) => error,
+      );
+
+      const voters = (await repository.findById(GameId.of('game-stale')))
+        ?.currentRound()
+        ?.allVotesRaw()
+        .map((vote) => vote.participantId.value);
+      expect(voters).toContain(facilitatorId.value);
+      // En memoria las dos cargas son la misma instancia y llegan los dos votos; en Postgres la
+      // segunda carga ya no es la vigente y su guardado se rechaza en vez de pisar el primero.
+      expect(
+        staleSave === 'guardado'
+          ? voters?.includes(bobId.value)
+          : staleSave instanceof ConcurrentGameUpdateError,
+      ).toBe(true);
+    });
+
+    it('guarda todos los votos que llegan a la vez y anuncia exactamente esos', async () => {
+      const repository = await makeRepository();
+      const { voterIds } = await seedVotingGame(repository, 'game-burst');
+      const { events, published } = recordingPublisher();
+      const castVote = new CastVote(repository, events, { now: () => NOW });
+
+      await Promise.all(
+        voterIds.map((voterId) =>
+          castVote.execute({ gameId: 'game-burst', participantId: voterId.value, card: '5' }),
+        ),
+      );
+
+      const round = (await repository.findById(GameId.of('game-burst')))?.currentRound();
+      const stored = round?.allVotesRaw().map((vote) => vote.participantId.value);
+      expect(stored?.toSorted()).toEqual(voterIds.map((id) => id.value).toSorted());
+      expect(announcedVoters(published).toSorted()).toEqual(stored?.toSorted());
+    });
+
+    it('un voto que se cruza con el revelado por tiempo o sale en el resultado o se rechaza, pero nunca se anuncia sin salir', async () => {
+      const repository = await makeRepository();
+      const { facilitatorId, voterIds } = await seedVotingGame(
+        repository,
+        'game-deadline',
+        GameSettings.of({
+          autoReveal: false,
+          whoCanReveal: 'FACILITATOR_ONLY',
+          countdownSeconds: 30,
+          revealOnTimeout: true,
+        }),
+      );
+      const { events, published } = recordingPublisher();
+      const afterDeadline = { now: () => new Date(NOW.getTime() + 60_000) };
+      const castVote = new CastVote(repository, events, afterDeadline);
+      const timeoutReveal = new TimeoutReveal(repository, events, afterDeadline);
+      const vote = (voterId: ParticipantId): Promise<void> =>
+        castVote.execute({ gameId: 'game-deadline', participantId: voterId.value, card: '8' });
+      // Cada cliente conectado pide el revelado por su cuenta al llegar a cero.
+      const timeout = (): Promise<void> =>
+        timeoutReveal.execute({ gameId: 'game-deadline', participantId: facilitatorId.value });
+
+      const outcomes = await Promise.allSettled([
+        ...voterIds.slice(0, 3).map(vote),
+        timeout(),
+        timeout(),
+        ...voterIds.slice(3).map(vote),
+      ]);
+
+      const round = (await repository.findById(GameId.of('game-deadline')))?.currentRound();
+      const revealed = round?.revealedVotes().map((entry) => entry.participantId.value);
+      expect(announcedVoters(published).toSorted()).toEqual(revealed?.toSorted());
+      expect(published.filter((event) => event.type === 'RoundRevealed')).toHaveLength(1);
+      // Lo único que puede fallar es un voto que llegó con la ronda ya revelada.
+      const unexpected = outcomes.filter(
+        (outcome) => outcome.status === 'rejected' && !(outcome.reason instanceof NoOpenRoundError),
+      );
+      expect(unexpected).toEqual([]);
     });
 
     it('listSummaries() cuenta participantes, issues e issues estimadas de cada partida', async () => {

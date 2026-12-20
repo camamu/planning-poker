@@ -1,4 +1,4 @@
-# 0031 — Endurecimiento: límites de peticiones, de tamaño y cabeceras de seguridad
+# 0036 — Endurecimiento: límites de peticiones, de tamaño y cabeceras de seguridad
 
 ## Contexto
 

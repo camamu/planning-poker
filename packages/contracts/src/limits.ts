@@ -1,5 +1,5 @@
 /**
- * Tamaños máximos de lo que entra por el borde (ADR 0031). Son higiene de entrada, no reglas de
+ * Tamaños máximos de lo que entra por el borde (ADR 0036). Son higiene de entrada, no reglas de
  * negocio: por eso viven aquí y no en el dominio, igual que `MAX_IMPORTED_ISSUES`. El front los
  * importa para el `maxLength` de sus campos, de modo que el servidor y la pantalla no discrepen.
  * Se cuentan en unidades UTF-16, que es lo que mide `z.string().max()`.

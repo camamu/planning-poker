@@ -9,7 +9,9 @@ export type { BannerAction, BannerProps, BannerVariant } from './components/Bann
 export { Button } from './components/Button/Button.js';
 export type { ButtonProps, ButtonVariant } from './components/Button/Button.js';
 export { Card } from './components/Card/Card.js';
-export type { CardProps, CardState } from './components/Card/Card.js';
+export type { CardProps, CardSize, CardState } from './components/Card/Card.js';
+export { Emoji, EmojiText, fluentEmojiKey, splitEmoji } from './components/Emoji/Emoji.js';
+export type { EmojiProps, TextPart } from './components/Emoji/Emoji.js';
 export { EmojiPicker } from './components/EmojiPicker/EmojiPicker.js';
 export type { EmojiPickerProps } from './components/EmojiPicker/EmojiPicker.js';
 export { Input } from './components/Input/Input.js';
@@ -41,3 +43,6 @@ export { Icon, iconForSeed } from './components/Icon/Icon.js';
 export type { IconName, IconProps } from './components/Icon/Icon.js';
 export { Step } from './components/Step/Step.js';
 export type { StepProps } from './components/Step/Step.js';
+export { Holly, Snowflake } from './components/Seasonal/Seasonal.js';
+export { Snowfall } from './components/Snowfall/Snowfall.js';
+export type { SnowfallHandle, SnowfallProps } from './components/Snowfall/Snowfall.js';

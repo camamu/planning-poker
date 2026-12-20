@@ -8,7 +8,7 @@ function directive(policy: string, name: string): string[] {
   return found ? found.split(' ').slice(1) : [];
 }
 
-describe('cabeceras de seguridad de la web (ADR 0031)', () => {
+describe('cabeceras de seguridad de la web (ADR 0036)', () => {
   it('solo permite scripts propios: ni unsafe-inline ni unsafe-eval', () => {
     const scripts = directive(
       buildContentSecurityPolicy({ apiUrl: API, wsUrl: API }),

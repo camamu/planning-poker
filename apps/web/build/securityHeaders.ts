@@ -53,7 +53,7 @@ export function buildContentSecurityPolicy(input: SecurityHeadersInput): string 
 
 /**
  * El contenido de `_headers`, que Cloudflare Workers con assets aplica a cada respuesta estática
- * (ADR 0031). `Referrer-Policy: no-referrer` porque las URLs de partida y de equipo (`?k=`) son
+ * (ADR 0036). `Referrer-Policy: no-referrer` porque las URLs de partida y de equipo (`?k=`) son
  * credenciales y un enlace de tarea hacia Jira no debe llevárselas.
  */
 export function buildHeadersFile(input: SecurityHeadersInput): string {

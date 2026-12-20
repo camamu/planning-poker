@@ -4,6 +4,7 @@ import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import type { IdGenerator } from '../ports/IdGenerator.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface ImportIssueEntry {
   readonly title: string;
@@ -24,7 +25,11 @@ export class ImportIssues {
     private readonly ids: IdGenerator,
   ) {}
 
-  async execute(command: ImportIssuesCommand): Promise<ReadonlyArray<string>> {
+  execute(command: ImportIssuesCommand): Promise<ReadonlyArray<string>> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: ImportIssuesCommand): Promise<ReadonlyArray<string>> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
     const drafts = command.issues.map((entry) => ({
       id: IssueId.of(this.ids.generate()),

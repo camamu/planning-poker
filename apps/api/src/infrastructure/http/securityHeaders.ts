@@ -9,7 +9,7 @@ export interface ApiSecurityHeadersOptions {
 const HSTS = 'max-age=15552000';
 
 /**
- * La API solo devuelve JSON, así que la CSP no permite cargar nada (ADR 0031). `no-store` porque
+ * La API solo devuelve JSON, así que la CSP no permite cargar nada (ADR 0036). `no-store` porque
  * la respuesta de una partida cambia según quién pregunta (invariante 7: los votos ajenos están
  * ocultos hasta el revelado) y un intermediario no debe reutilizarla entre espectadores.
  */

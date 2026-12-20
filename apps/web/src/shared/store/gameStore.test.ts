@@ -42,6 +42,7 @@ function baseSettings(): GameSettingsView {
     allowVoteChange: true,
     celebrate: true,
     throwEmojis: false,
+    snow: true,
     countdownSeconds: null,
     revealOnTimeout: false,
   };
@@ -437,7 +438,7 @@ describe('gameStore: votación en diferido', () => {
   });
 });
 
-describe('gameStore: conexión rechazada por exceso de uso (ADR 0031)', () => {
+describe('gameStore: conexión rechazada por exceso de uso (ADR 0036)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     connect.mockClear();

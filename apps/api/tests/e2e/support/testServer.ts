@@ -99,6 +99,10 @@ export interface TestServerOptions {
   readonly rateLimitPolicy?: RateLimitPolicy;
   /** Proxies de confianza (`TRUST_PROXY_HOPS`). */
   readonly trustedProxyHops?: number;
+  /** Para provocar fallos de persistencia; por defecto, uno en memoria nuevo. */
+  readonly games?: InMemoryGameRepository;
+  /** Recibe los fallos inesperados de los comandos del socket; por defecto, se ignoran. */
+  readonly onSocketError?: (error: unknown) => void;
 }
 
 /** Origen del front en los cuerpos de los webhooks de los tests. */
@@ -120,7 +124,7 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
   const rateLimitPolicy = options.rateLimitPolicy ?? DEFAULT_RATE_LIMIT_POLICY;
   const app = Fastify({ logger: false, trustProxy: fastifyTrustProxy(trustedProxyHops) });
 
-  const games = new InMemoryGameRepository();
+  const games = options.games ?? new InMemoryGameRepository();
   const teams = new InMemoryTeamRepository();
   const decks = new InMemoryDeckRepository();
   const clock = new SystemClock();
@@ -266,6 +270,7 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
     clock,
     rateLimits: new SocketRateLimits(rateLimitPolicy.socket),
     trustedProxyHops,
+    onError: (error) => options.onSocketError?.(error),
   });
 
   await app.listen({ port: 0, host: '127.0.0.1' });

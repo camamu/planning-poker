@@ -31,7 +31,7 @@ interface Window {
  * Ventana fija por clave, en memoria. Sin temporizadores: el instante llega por parámetro (como en
  * `LoginThrottle`) y las ventanas vencidas se barren al pasar una ventana entera, así que las
  * pruebas no esperan y un servidor parado no acumula trabajo. Con una sola instancia no hace falta
- * estado compartido; un reinicio que vacíe los contadores solo regala una ventana (ADR 0031).
+ * estado compartido; un reinicio que vacíe los contadores solo regala una ventana (ADR 0036).
  *
  * Una petición rechazada no suma: seguir insistiendo no alarga el bloqueo.
  */

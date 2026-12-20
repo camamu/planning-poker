@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import type { Plugin } from 'vite';
+import { fluentEmoji, selfHostedEmojibase } from './build/emojiAssets.js';
 import { buildHeadersFile } from './build/securityHeaders.js';
 import type { SecurityHeadersInput } from './build/securityHeaders.js';
 
@@ -33,7 +34,7 @@ function publicUrlInHtml(publicUrl: string): Plugin {
 
 /**
  * Cloudflare Workers aplica `_headers` a los assets estáticos. Se genera en el build y no es un
- * fichero fijo porque la CSP necesita el origen de la API, que es una variable de despliegue (ADR 0031).
+ * fichero fijo porque la CSP necesita el origen de la API, que es una variable de despliegue (ADR 0036).
  */
 function securityHeadersFile(input: SecurityHeadersInput): Plugin {
   return {
@@ -55,6 +56,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       publicUrlInHtml(publicUrl),
+      selfHostedEmojibase(),
+      fluentEmoji(),
       securityHeadersFile({ apiUrl: env.VITE_API_URL, wsUrl: env.VITE_WS_URL }),
     ],
     define: version ? { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) } : {},

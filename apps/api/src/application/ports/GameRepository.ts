@@ -15,8 +15,23 @@ export interface GameSummary {
   readonly createdAt: Date;
 }
 
+/**
+ * `save()` la lanza cuando otro guardado de la misma partida se le adelantó desde que se cargó:
+ * guardar de todos modos borraría lo que ese otro guardó, p. ej. el voto de otro participante que
+ * ya se anunció a la sala (ADR 0035). Quien la recibe vuelve a cargar y repite (`retryOnConflict`).
+ */
+export class ConcurrentGameUpdateError extends Error {
+  constructor(readonly gameId: GameId) {
+    super(
+      `La partida ${gameId.value} ha cambiado mientras se guardaba otra acción: inténtalo de nuevo.`,
+    );
+    this.name = 'ConcurrentGameUpdateError';
+  }
+}
+
 export interface GameRepository {
   findById(id: GameId): Promise<Game | undefined>;
+  /** Lanza `ConcurrentGameUpdateError` si la partida se guardó desde otra carga después de esta. */
   save(game: Game): Promise<void>;
   /** Más recientes primero. */
   listSummaries(): Promise<ReadonlyArray<GameSummary>>;

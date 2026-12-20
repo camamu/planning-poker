@@ -5,6 +5,7 @@ import type { GameRepository } from '../ports/GameRepository.js';
 import { UNKNOWN_PRESENCE } from '../ports/PresenceReader.js';
 import type { PresenceReader } from '../ports/PresenceReader.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface RemoveParticipantCommand {
   readonly gameId: string;
@@ -22,7 +23,11 @@ export class RemoveParticipant {
     private readonly presence: PresenceReader = UNKNOWN_PRESENCE,
   ) {}
 
-  async execute(command: RemoveParticipantCommand): Promise<void> {
+  execute(command: RemoveParticipantCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: RemoveParticipantCommand): Promise<void> {
     const gameId = GameId.of(command.gameId);
     const game = await loadGame(this.games, gameId);
 

@@ -3,6 +3,7 @@ import { GameId, ParticipantId } from '../../domain/game/ids.js';
 import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface RevealRoundCommand {
   readonly gameId: string;
@@ -16,7 +17,11 @@ export class RevealRound {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: RevealRoundCommand): Promise<void> {
+  execute(command: RevealRoundCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: RevealRoundCommand): Promise<void> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
 
     game.reveal(ParticipantId.of(command.participantId), this.clock.now());

@@ -10,7 +10,7 @@ export interface ClientIpInput {
  * La IP del cliente contando proxies de confianza desde el final, igual que `trustProxy: <número>`
  * de Fastify (hay un test que compara ambos). Las entradas de `X-Forwarded-For` más a la izquierda
  * de lo que dejan atrás los proxies de confianza las escribe el cliente y se ignoran: Render no las
- * filtra, solo añade la suya (ADR 0031). Existe porque las conexiones de Socket.IO no pasan por
+ * filtra, solo añade la suya (ADR 0036). Existe porque las conexiones de Socket.IO no pasan por
  * Fastify y no tienen `request.ip`.
  */
 export function resolveClientIp(input: ClientIpInput): string {

@@ -3,7 +3,7 @@ import { RateLimiter } from '../security/RateLimiter.js';
 import type { RateLimitVerdict } from '../security/RateLimiter.js';
 
 /**
- * Los contadores de Socket.IO de la política (ADR 0031): conexiones por IP, eventos por socket
+ * Los contadores de Socket.IO de la política (ADR 0036): conexiones por IP, eventos por socket
  * (uno general y otro por tipo de evento) y votos por participante. Las claves de socket son el
  * `socket.id`: cada reconexión es un socket nuevo, por eso hay un tope de conexiones por IP.
  */

@@ -277,6 +277,9 @@ registerSocketGateway(io, {
   clock,
   rateLimits: new SocketRateLimits(DEFAULT_RATE_LIMIT_POLICY.socket),
   trustedProxyHops: env.TRUST_PROXY_HOPS,
+  onError: (error) => {
+    app.log.error(error, 'falló un comando del socket');
+  },
 });
 
 app.addHook('onClose', async () => {

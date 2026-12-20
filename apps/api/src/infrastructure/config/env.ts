@@ -10,7 +10,7 @@ const envSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     SESSION_SECRET: z.string().min(1),
     APP_VERSION: z.string().default('dev'),
-    // Proxies de confianza entre el cliente y la API (Cloudflare, balanceador…): ver ADR 0031.
+    // Proxies de confianza entre el cliente y la API (Cloudflare, balanceador…): ver ADR 0036.
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     // Opcionales a la vez: sin ninguno de los dos, el panel de gestión queda desactivado (ADR 0030).
     ADMIN_USERNAME: z.string().min(1).optional(),
@@ -20,7 +20,7 @@ const envSchema = z
       .optional(),
   })
   .refine((env) => (env.ADMIN_USERNAME === undefined) === (env.ADMIN_PASSWORD_HASH === undefined), {
-    message: 'ADMIN_USERNAME y ADMIN_PASSWORD_HASH van juntos: o los dos o ninguno.',
+    error: 'ADMIN_USERNAME y ADMIN_PASSWORD_HASH van juntos: o los dos o ninguno.',
     path: ['ADMIN_PASSWORD_HASH'],
   });
 

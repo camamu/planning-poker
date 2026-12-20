@@ -5,6 +5,7 @@ import type { GameRepository } from '../ports/GameRepository.js';
 import { UNKNOWN_PRESENCE } from '../ports/PresenceReader.js';
 import type { PresenceReader } from '../ports/PresenceReader.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface ClaimFacilitatorCommand {
   readonly gameId: string;
@@ -20,7 +21,11 @@ export class ClaimFacilitator {
     private readonly presence: PresenceReader = UNKNOWN_PRESENCE,
   ) {}
 
-  async execute(command: ClaimFacilitatorCommand): Promise<void> {
+  execute(command: ClaimFacilitatorCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: ClaimFacilitatorCommand): Promise<void> {
     const gameId = GameId.of(command.gameId);
     const game = await loadGame(this.games, gameId);
 

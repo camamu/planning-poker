@@ -100,7 +100,7 @@ VPS, no de parchear con más automatismos.
    Sin `ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH` el panel de gestión queda desactivado (`/api/admin/*`
    responde 503); ver `docs/adr/0030-panel-de-gestion.md`. Cambiar la contraseña (o
    `SESSION_SECRET`) cierra todas las sesiones de administración abiertas.
-   **`TRUST_PROXY_HOPS`** (`docs/adr/0031-endurecimiento.md`) es cuántos proxies hay entre el
+   **`TRUST_PROXY_HOPS`** (`docs/adr/0036-endurecimiento.md`) es cuántos proxies hay entre el
    cliente y la API. Con Cloudflare y el balanceador de Render por delante se espera `2`; por
    defecto es `0` (sin proxy, el valor correcto en local) y entonces todos los clientes comparten
    IP y, con ella, los límites de uso por IP y el freno del login de `/admin`. La API avisa al
@@ -153,7 +153,7 @@ VPS, no de parchear con más automatismos.
    `apps/web/build/securityHeaders.ts`, que el build escribe en `dist/_headers` y Cloudflare aplica
    a cada respuesta. La CSP necesita el origen de la API, que ya está en `VITE_API_URL`; no hay
    nada que configurar a mano. Cambiar de tipografía, de servicio de analítica o de origen de
-   imágenes obliga a tocar ese fichero, o la CSP lo bloqueará (ADR 0031). La imagen `web`
+   imágenes obliga a tocar ese fichero, o la CSP lo bloqueará (ADR 0036). La imagen `web`
    autoalojada (`sirv`) no aplica `_headers`: quien la use debe poner las cabeceras en su proxy.
 
 ---

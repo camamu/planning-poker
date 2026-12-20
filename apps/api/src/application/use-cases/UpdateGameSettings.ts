@@ -5,6 +5,7 @@ import { GameId, ParticipantId } from '../../domain/game/ids.js';
 import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface UpdateGameSettingsCommand {
   readonly gameId: string;
@@ -16,6 +17,7 @@ export interface UpdateGameSettingsCommand {
     readonly allowVoteChange?: boolean;
     readonly celebrate?: boolean;
     readonly throwEmojis?: boolean;
+    readonly snow?: boolean;
     readonly countdownSeconds?: number | null;
     readonly revealOnTimeout?: boolean;
   };
@@ -28,7 +30,11 @@ export class UpdateGameSettings {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateGameSettingsCommand): Promise<void> {
+  execute(command: UpdateGameSettingsCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: UpdateGameSettingsCommand): Promise<void> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
 
     const settings = GameSettings.of({
@@ -46,6 +52,7 @@ export class UpdateGameSettings {
       ...(command.settings.throwEmojis !== undefined
         ? { throwEmojis: command.settings.throwEmojis }
         : {}),
+      ...(command.settings.snow !== undefined ? { snow: command.settings.snow } : {}),
       ...(command.settings.countdownSeconds !== undefined
         ? { countdownSeconds: command.settings.countdownSeconds }
         : {}),

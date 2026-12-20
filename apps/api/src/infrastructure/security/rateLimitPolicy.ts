@@ -37,7 +37,7 @@ const VOTES = perTenSeconds(20);
 const BROADCASTS = perTenSeconds(20);
 
 /**
- * Las cifras y su razonamiento están en el ADR 0031. Son generosas con un equipo entero detrás de
+ * Las cifras y su razonamiento están en el ADR 0036. Son generosas con un equipo entero detrás de
  * una IP: los topes por IP más estrictos son de operaciones que casi nadie repite.
  */
 export const DEFAULT_RATE_LIMIT_POLICY: RateLimitPolicy = {

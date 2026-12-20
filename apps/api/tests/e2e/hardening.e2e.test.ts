@@ -67,7 +67,7 @@ function policy(tightened: Tightened = {}): RateLimitPolicy {
   };
 }
 
-describe('endurecimiento: límites de uso, de tamaño y cabeceras (ADR 0031)', () => {
+describe('endurecimiento: límites de uso, de tamaño y cabeceras (ADR 0036)', () => {
   let server: TestServer | undefined;
   const sockets: Socket[] = [];
 

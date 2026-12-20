@@ -5,7 +5,7 @@ import { RATE_LIMIT_MESSAGE, RateLimiter } from '../security/RateLimiter.js';
 import type { RateLimitVerdict } from '../security/RateLimiter.js';
 
 /**
- * Limita por IP toda `/api/*` y, además, las rutas de la política (ADR 0031). Hay que registrarlo
+ * Limita por IP toda `/api/*` y, además, las rutas de la política (ADR 0036). Hay que registrarlo
  * DESPUÉS de `@fastify/cors`: los hooks corren en orden de registro, y un 429 sin
  * `Access-Control-Allow-Origin` llega al navegador como un error de red sin mensaje. Los
  * preflight `OPTIONS` los contesta CORS antes de llegar aquí, y `/health` y `/ready` no cuelgan de
