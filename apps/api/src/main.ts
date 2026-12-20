@@ -252,6 +252,9 @@ registerSocketGateway(io, {
   discussionTimer,
   presence,
   clock,
+  onError: (error) => {
+    app.log.error(error, 'falló un comando del socket');
+  },
 });
 
 app.addHook('onClose', async () => {

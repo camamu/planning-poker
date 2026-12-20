@@ -64,7 +64,7 @@ Fastify · Socket.IO · Postgres via `pg` + Kysely (query builder, not an ORM �
 
 `apps/api/src/infrastructure/config/env.ts` validates `process.env` with zod at startup and throws loudly if anything is missing (`DATABASE_URL`, `PORT`, `NODE_ENV`, `CORS_ORIGIN`, `LOG_LEVEL`, `SESSION_SECRET`; `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` are optional but must come together — without them `/admin` is disabled). Nothing else in the codebase should read `process.env` directly. `.env.example` documents all keys; real `.env` is gitignored.
 
-The `pg.Pool` in `main.ts` has a `.on('error', ...)` handler — without it, an idle client error (e.g. the DB container going down) crashes the whole Node process instead of `/ready` degrading to 503. Don't remove it.
+The `pg.Pool` in `main.ts` has a `.on('error', ...)` handler — without it, an idle client error (e.g. the DB container going down) crashes the whole Node process instead of `/ready` degrading to 503. Don't remove it. Same trap in `SocketIoGateway.ts`: every socket handler runs through `void handle(...)`, so `handle` must never reject — an unexpected error goes to the injected `onError` (logged in `main.ts`) and the client gets a generic `error`; rethrowing there is an `unhandledRejection` that kills the process and every room with it.
 
 ## Permanent rules (apply to every block, not just setup)
 
