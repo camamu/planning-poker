@@ -4,6 +4,7 @@ import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { UNKNOWN_PRESENCE } from '../ports/PresenceReader.js';
 import type { PresenceReader } from '../ports/PresenceReader.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface ReconcileAutoRevealCommand {
   readonly gameId: string;
@@ -18,7 +19,11 @@ export class ReconcileAutoReveal {
     private readonly presence: PresenceReader = UNKNOWN_PRESENCE,
   ) {}
 
-  async execute(command: ReconcileAutoRevealCommand): Promise<void> {
+  execute(command: ReconcileAutoRevealCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: ReconcileAutoRevealCommand): Promise<void> {
     const gameId = GameId.of(command.gameId);
     // Una sala borrada desde el panel de gestión puede seguir con sockets abiertos: cuando alguien
     // se desconecta de ella no hay nada que reconciliar, y no es un error.

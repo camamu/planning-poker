@@ -6,6 +6,7 @@ import type { GameRepository } from '../ports/GameRepository.js';
 import { UNKNOWN_PRESENCE } from '../ports/PresenceReader.js';
 import type { PresenceReader } from '../ports/PresenceReader.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface CastVoteCommand {
   readonly gameId: string;
@@ -21,7 +22,11 @@ export class CastVote {
     private readonly presence: PresenceReader = UNKNOWN_PRESENCE,
   ) {}
 
-  async execute(command: CastVoteCommand): Promise<void> {
+  execute(command: CastVoteCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: CastVoteCommand): Promise<void> {
     const gameId = GameId.of(command.gameId);
     const game = await loadGame(this.games, gameId);
 

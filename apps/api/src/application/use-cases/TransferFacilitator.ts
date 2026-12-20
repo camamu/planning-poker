@@ -3,6 +3,7 @@ import { GameId, ParticipantId } from '../../domain/game/ids.js';
 import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface TransferFacilitatorCommand {
   readonly gameId: string;
@@ -18,7 +19,11 @@ export class TransferFacilitator {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: TransferFacilitatorCommand): Promise<void> {
+  execute(command: TransferFacilitatorCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: TransferFacilitatorCommand): Promise<void> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
 
     game.transferFacilitator(

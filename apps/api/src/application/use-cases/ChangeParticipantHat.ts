@@ -4,6 +4,7 @@ import { GameId, ParticipantId } from '../../domain/game/ids.js';
 import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface ChangeParticipantHatCommand {
   readonly gameId: string;
@@ -20,7 +21,11 @@ export class ChangeParticipantHat {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: ChangeParticipantHatCommand): Promise<void> {
+  execute(command: ChangeParticipantHatCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: ChangeParticipantHatCommand): Promise<void> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
 
     game.changeParticipantHat(

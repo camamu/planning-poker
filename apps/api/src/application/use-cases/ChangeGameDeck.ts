@@ -6,6 +6,7 @@ import type { EventPublisher } from '../ports/EventPublisher.js';
 import type { GameRepository } from '../ports/GameRepository.js';
 import { DeckNotFoundError } from './DeckNotFoundError.js';
 import { loadGame } from './loadGame.js';
+import { retryOnConflict } from './retryOnConflict.js';
 
 export interface ChangeGameDeckCommand {
   readonly gameId: string;
@@ -21,7 +22,11 @@ export class ChangeGameDeck {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: ChangeGameDeckCommand): Promise<void> {
+  execute(command: ChangeGameDeckCommand): Promise<void> {
+    return retryOnConflict(() => this.attempt(command));
+  }
+
+  private async attempt(command: ChangeGameDeckCommand): Promise<void> {
     const game = await loadGame(this.games, GameId.of(command.gameId));
 
     const deckId = DeckId.of(command.deckId);
